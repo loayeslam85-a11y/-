@@ -1,0 +1,429 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>شات خاص</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  :root {
+    --bg: #0f1117; --surface: #1a1d27; --card: #22263a;
+    --accent: #6c63ff; --green: #43e97b; --red: #ff6584;
+    --text: #e8eaf0; --muted: #7a7f99; --border: #2e3354;
+  }
+  body { font-family: 'Segoe UI', Tahoma, sans-serif; background: var(--bg); color: var(--text); height: 100vh; display: flex; flex-direction: column; overflow: hidden; }
+
+  .screen { display: none; flex-direction: column; position: fixed; top: 0; left: 0; right: 0; bottom: 0; }
+  .screen.active { display: flex; }
+
+  /* شاشات اللوجين والتسجيل */
+  .auth-screen { display: none; position: fixed; top: 0; left: 0; right: 0; bottom: 0; align-items: center; justify-content: center; }
+  .auth-screen.active { display: flex; }
+  .auth-box { background: var(--surface); border: 1px solid var(--border); border-radius: 20px; padding: 32px; width: 90%; max-width: 360px; text-align: center; }
+  .auth-box .icon { font-size: 3rem; margin-bottom: 12px; }
+  .auth-box h2 { color: var(--text); margin-bottom: 6px; font-size: 1.3rem; }
+  .auth-box p { color: var(--muted); font-size: 0.85rem; margin-bottom: 24px; }
+  .auth-box input { width: 100%; padding: 12px 16px; background: var(--card); border: 1px solid var(--border); border-radius: 12px; color: var(--text); font-size: 1rem; font-family: inherit; outline: none; text-align: right; margin-bottom: 12px; }
+  .auth-box .btn-main { width: 100%; padding: 13px; background: linear-gradient(135deg, var(--accent), #a084ff); color: #fff; border: none; border-radius: 12px; font-size: 1rem; font-weight: 700; cursor: pointer; font-family: inherit; margin-bottom: 10px; }
+  .auth-box .btn-link { background: none; border: none; color: var(--accent); cursor: pointer; font-family: inherit; font-size: 0.85rem; text-decoration: underline; }
+  .error-msg { color: var(--red); font-size: 0.82rem; margin-bottom: 10px; min-height: 18px; }
+  .success-msg { color: var(--green); font-size: 0.82rem; margin-bottom: 10px; min-height: 18px; }
+
+  /* شاشة انتظار الموافقة */
+  .waiting-box { background: var(--surface); border: 1px solid var(--border); border-radius: 20px; padding: 32px; width: 90%; max-width: 360px; text-align: center; }
+
+  /* شاشة الادمن */
+  .top-bar { background: var(--surface); border-bottom: 1px solid var(--border); padding: 14px 20px; display: flex; align-items: center; justify-content: space-between; flex-shrink: 0; }
+  .top-bar h2 { font-size: 1rem; font-weight: 700; }
+  .logout-btn { background: none; border: 1px solid var(--border); color: var(--muted); padding: 5px 12px; border-radius: 20px; cursor: pointer; font-family: inherit; font-size: 0.8rem; }
+  .tabs { display: flex; border-bottom: 1px solid var(--border); flex-shrink: 0; }
+  .tab-btn { flex: 1; padding: 12px; border: none; background: none; color: var(--muted); cursor: pointer; font-family: inherit; font-size: 0.9rem; font-weight: 700; border-bottom: 2px solid transparent; }
+  .tab-btn.active { color: var(--accent); border-bottom-color: var(--accent); }
+  .tab-content { flex: 1; overflow-y: auto; padding: 16px; display: none; flex-direction: column; gap: 10px; }
+  .tab-content.active { display: flex; }
+
+  /* قايمة المستخدمين والطلبات */
+  .user-item { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 14px 16px; display: flex; align-items: center; gap: 12px; }
+  .user-avatar { width: 42px; height: 42px; border-radius: 50%; background: linear-gradient(135deg, var(--accent), #a084ff); display: flex; align-items: center; justify-content: center; font-size: 1.1rem; font-weight: 700; flex-shrink: 0; color: #fff; }
+  .user-info { flex: 1; }
+  .user-name { font-size: 0.92rem; font-weight: 700; }
+  .user-sub { font-size: 0.72rem; color: var(--muted); margin-top: 2px; }
+  .approve-btn { padding: 6px 14px; background: var(--green); color: #111; border: none; border-radius: 20px; cursor: pointer; font-family: inherit; font-size: 0.78rem; font-weight: 700; }
+  .reject-btn { padding: 6px 14px; background: var(--red); color: #fff; border: none; border-radius: 20px; cursor: pointer; font-family: inherit; font-size: 0.78rem; font-weight: 700; margin-right: 6px; }
+  .chat-trigger { cursor: pointer; }
+  .chat-trigger:hover { border-color: var(--accent); }
+
+  /* شاشة الشات */
+  .chat-header { background: var(--surface); border-bottom: 1px solid var(--border); padding: 12px 16px; display: flex; align-items: center; gap: 12px; flex-shrink: 0; }
+  .back-btn { background: none; border: none; color: var(--accent); cursor: pointer; font-size: 1.3rem; padding: 4px; }
+  .chat-avatar { width: 38px; height: 38px; border-radius: 50%; background: linear-gradient(135deg, var(--accent), #a084ff); display: flex; align-items: center; justify-content: center; font-weight: 700; flex-shrink: 0; color: #fff; }
+  #messages { flex: 1; overflow-y: auto; padding: 14px; display: flex; flex-direction: column; gap: 6px; min-height: 0; }
+  .msg-wrap { display: flex; flex-direction: column; margin-bottom: 2px; }
+  .msg-wrap.me { align-items: flex-end; }
+  .msg-wrap.other { align-items: flex-start; }
+  .bubble { max-width: 78%; padding: 10px 14px; font-size: 0.9rem; line-height: 1.5; word-break: break-word; }
+  .bubble.me { background: linear-gradient(135deg, var(--accent), #a084ff); border-radius: 18px 18px 4px 18px; color: #fff; }
+  .bubble.other { background: var(--card); border: 1px solid var(--border); border-radius: 18px 18px 18px 4px; }
+  .msg-time { font-size: 0.65rem; color: var(--muted); margin-top: 2px; padding: 0 4px; }
+  .input-area { background: var(--surface); border-top: 1px solid var(--border); padding: 10px 12px; display: flex; gap: 8px; align-items: flex-end; flex-shrink: 0; }
+  .input-area textarea { flex: 1; padding: 10px 14px; background: var(--card); border: 1px solid var(--border); border-radius: 12px; color: var(--text); font-size: 0.9rem; font-family: inherit; outline: none; resize: none; text-align: right; line-height: 1.5; }
+  .send-btn { width: 42px; height: 42px; border-radius: 12px; border: none; background: linear-gradient(135deg, var(--accent), #a084ff); color: #fff; cursor: pointer; font-size: 1.1rem; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+  .empty-state { display: flex; flex-direction: column; align-items: center; justify-content: center; color: var(--muted); gap: 10px; margin-top: 50px; text-align: center; }
+  .badge { background: var(--red); color: #fff; border-radius: 50%; width: 20px; height: 20px; display: flex; align-items: center; justify-content: center; font-size: 0.7rem; font-weight: 700; }
+</style>
+</head>
+<body>
+
+<!-- لوجين -->
+<div class="auth-screen active" id="loginScreen">
+  <div class="auth-box">
+    <div class="icon">🔐</div>
+    <h2>شات خاص</h2>
+    <p>سجل دخولك</p>
+    <div class="error-msg" id="loginError"></div>
+    <input type="text" id="loginUsername" placeholder="اسم المستخدم" />
+    <input type="password" id="loginPassword" placeholder="كلمة السر" onkeydown="if(event.key==='Enter')login()" />
+    <button class="btn-main" onclick="login()">دخول 🚀</button>
+    <button class="btn-link" onclick="showRegister()">مش عندك حساب؟ سجل دلوقتي</button>
+  </div>
+</div>
+
+<!-- تسجيل -->
+<div class="auth-screen" id="registerScreen">
+  <div class="auth-box">
+    <div class="icon">✍️</div>
+    <h2>حساب جديد</h2>
+    <p>سجل وانتظر موافقة المشرف</p>
+    <div class="error-msg" id="registerError"></div>
+    <div class="success-msg" id="registerSuccess"></div>
+    <input type="text" id="regUsername" placeholder="اسم المستخدم" />
+    <input type="password" id="regPassword" placeholder="كلمة السر" />
+    <input type="password" id="regPassword2" placeholder="تأكيد كلمة السر" onkeydown="if(event.key==='Enter')register()" />
+    <button class="btn-main" onclick="register()">تسجيل 📝</button>
+    <button class="btn-link" onclick="showLogin()">عندك حساب؟ سجل دخول</button>
+  </div>
+</div>
+
+<!-- انتظار موافقة -->
+<div class="auth-screen" id="waitingScreen">
+  <div class="waiting-box">
+    <div style="font-size:3rem;margin-bottom:12px">⏳</div>
+    <h2 style="margin-bottom:10px">في انتظار الموافقة</h2>
+    <p style="color:var(--muted);font-size:0.85rem;margin-bottom:20px">طلبك اتبعت للمشرف، انتظر الموافقة عشان تقدر تدخل</p>
+    <button class="btn-main" onclick="checkApproval()">تحقق من الحالة 🔄</button>
+    <br><br>
+    <button class="btn-link" onclick="showLogin()">رجوع</button>
+  </div>
+</div>
+
+<!-- الشات الرئيسي (للمستخدمين العاديين) -->
+<div class="screen" id="usersScreen">
+  <div class="top-bar">
+    <h2>💬 المحادثات</h2>
+    <div style="display:flex;align-items:center;gap:10px">
+      <span id="myNameBadge" style="background:var(--accent);color:#fff;border-radius:20px;padding:2px 12px;font-size:0.8rem;font-weight:700"></span>
+      <button class="logout-btn" onclick="logout()">خروج</button>
+    </div>
+  </div>
+  <div style="flex:1;overflow-y:auto;padding:16px;display:flex;flex-direction:column;gap:10px" id="userList"></div>
+</div>
+
+<!-- لوحة الادمن -->
+<div class="screen" id="adminScreen">
+  <div class="top-bar">
+    <h2>⚙️ لوحة المشرف</h2>
+    <div style="display:flex;align-items:center;gap:10px">
+      <span style="background:var(--accent);color:#fff;border-radius:20px;padding:2px 12px;font-size:0.8rem;font-weight:700">لؤي</span>
+      <button class="logout-btn" onclick="logout()">خروج</button>
+    </div>
+  </div>
+  <div class="tabs">
+    <button class="tab-btn active" onclick="switchTab('chatsTab', this)">💬 المحادثات</button>
+    <button class="tab-btn" onclick="switchTab('requestsTab', this)">📋 الطلبات <span id="requestsBadge"></span></button>
+  </div>
+  <div class="tab-content active" id="chatsTab"></div>
+  <div class="tab-content" id="requestsTab"></div>
+</div>
+
+<!-- شاشة الشات -->
+<div class="screen" id="chatScreen">
+  <div class="chat-header">
+    <button class="back-btn" onclick="backToUsers()">→</button>
+    <div class="chat-avatar" id="chatAvatar"></div>
+    <div>
+      <div style="font-weight:700;font-size:0.95rem" id="chatName"></div>
+      <div style="font-size:0.72rem;color:var(--green)">متصل الآن</div>
+    </div>
+  </div>
+  <div id="messages"></div>
+  <div class="input-area">
+    <button class="send-btn" onclick="sendMessage()">➤</button>
+    <textarea id="msgInput" rows="1" placeholder="اكتب رسالة..." onkeydown="handleKey(event)"></textarea>
+  </div>
+</div>
+
+<script>
+const SUPA_URL = "https://vzlnkzpjrwwhvmyrxkvu.supabase.co";
+const SUPA_KEY = "sb_publishable_I94vg3_j4omyqjTo_OvfvA_akd-Jv-F";
+const H = { "Content-Type": "application/json", "apikey": SUPA_KEY, "Authorization": "Bearer " + SUPA_KEY };
+const ADMIN = "لؤي";
+
+let myName = "";
+let chatWith = "";
+let pollInterval = null;
+let pendingUsername = "";
+
+function showScreen(id) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.querySelectorAll('.auth-screen').forEach(s => s.classList.remove('active'));
+  const el = document.getElementById(id);
+  if (el) el.classList.add('active');
+}
+
+function showLogin() { showScreen('loginScreen'); }
+function showRegister() { showScreen('registerScreen'); }
+
+async function login() {
+  const username = document.getElementById("loginUsername").value.trim();
+  const password = document.getElementById("loginPassword").value.trim();
+  const errEl = document.getElementById("loginError");
+  errEl.textContent = "";
+  if (!username || !password) { errEl.textContent = "ادخل اسم المستخدم وكلمة السر"; return; }
+
+  const res = await fetch(`${SUPA_URL}/rest/v1/users?username=eq.${encodeURIComponent(username)}&password=eq.${encodeURIComponent(password)}&select=*`, { headers: H });
+  const data = await res.json();
+
+  if (!data || data.length === 0) { errEl.textContent = "اسم المستخدم أو كلمة السر غلط!"; return; }
+
+  const user = data[0];
+  if (!user.approved) { pendingUsername = username; showScreen('waitingScreen'); return; }
+
+  myName = username;
+  document.getElementById("myNameBadge").textContent = myName;
+
+  if (myName === ADMIN) {
+    showScreen('adminScreen');
+    loadAdminData();
+    setInterval(loadAdminData, 5000);
+  } else {
+    showScreen('usersScreen');
+    loadUsers();
+  }
+}
+
+async function register() {
+  const username = document.getElementById("regUsername").value.trim();
+  const password = document.getElementById("regPassword").value.trim();
+  const password2 = document.getElementById("regPassword2").value.trim();
+  const errEl = document.getElementById("registerError");
+  const sucEl = document.getElementById("registerSuccess");
+  errEl.textContent = ""; sucEl.textContent = "";
+
+  if (!username || !password) { errEl.textContent = "ادخل كل البيانات"; return; }
+  if (password !== password2) { errEl.textContent = "كلمة السر مش متطابقة!"; return; }
+  if (username === ADMIN) { errEl.textContent = "الاسم ده محجوز!"; return; }
+
+  // تحقق لو الاسم موجود
+  const check = await fetch(`${SUPA_URL}/rest/v1/users?username=eq.${encodeURIComponent(username)}&select=id`, { headers: H });
+  const existing = await check.json();
+  if (existing.length > 0) { errEl.textContent = "الاسم ده موجود بالفعل!"; return; }
+
+  const res = await fetch(`${SUPA_URL}/rest/v1/users`, {
+    method: "POST",
+    headers: H,
+    body: JSON.stringify({ username, password, approved: false }),
+  });
+
+  if (res.ok || res.status === 201) {
+    sucEl.textContent = "تم التسجيل! انتظر موافقة المشرف ✅";
+    pendingUsername = username;
+    setTimeout(() => { showScreen('waitingScreen'); }, 1500);
+  } else {
+    errEl.textContent = "حصل خطأ، جرب تاني";
+  }
+}
+
+async function checkApproval() {
+  if (!pendingUsername) return;
+  const res = await fetch(`${SUPA_URL}/rest/v1/users?username=eq.${encodeURIComponent(pendingUsername)}&select=approved`, { headers: H });
+  const data = await res.json();
+  if (data.length > 0 && data[0].approved) {
+    myName = pendingUsername;
+    document.getElementById("myNameBadge").textContent = myName;
+    showScreen('usersScreen');
+    loadUsers();
+  } else {
+    alert("لسه في انتظار الموافقة ⏳");
+  }
+}
+
+async function loadAdminData() {
+  // طلبات الانتظار
+  const res1 = await fetch(`${SUPA_URL}/rest/v1/users?approved=eq.false&username=neq.${encodeURIComponent(ADMIN)}&select=*`, { headers: H });
+  const pending = await res1.json();
+  const badge = document.getElementById("requestsBadge");
+  badge.innerHTML = pending.length > 0 ? `<span class="badge">${pending.length}</span>` : "";
+
+  const reqTab = document.getElementById("requestsTab");
+  reqTab.innerHTML = "";
+  if (pending.length === 0) {
+    reqTab.innerHTML = `<div class="empty-state"><span style="font-size:2rem;opacity:0.3">📋</span><p>مفيش طلبات جديدة</p></div>`;
+  } else {
+    pending.forEach(u => {
+      const item = document.createElement("div");
+      item.className = "user-item";
+      item.innerHTML = `
+        <div class="user-avatar">${u.username.charAt(0).toUpperCase()}</div>
+        <div class="user-info"><div class="user-name">${u.username}</div><div class="user-sub">طالب انضمام</div></div>
+        <button class="reject-btn" onclick="rejectUser('${u.username}')">رفض</button>
+        <button class="approve-btn" onclick="approveUser('${u.username}')">موافقة ✓</button>
+      `;
+      reqTab.appendChild(item);
+    });
+  }
+
+  // المستخدمين المعتمدين
+  const res2 = await fetch(`${SUPA_URL}/rest/v1/users?approved=eq.true&username=neq.${encodeURIComponent(ADMIN)}&select=*`, { headers: H });
+  const approved = await res2.json();
+  const chatsTab = document.getElementById("chatsTab");
+  chatsTab.innerHTML = "";
+  if (approved.length === 0) {
+    chatsTab.innerHTML = `<div class="empty-state"><span style="font-size:2rem;opacity:0.3">👥</span><p>مفيش مستخدمين لسه</p></div>`;
+  } else {
+    approved.forEach(u => {
+      const item = document.createElement("div");
+      item.className = "user-item chat-trigger";
+      item.innerHTML = `
+        <div class="user-avatar">${u.username.charAt(0).toUpperCase()}</div>
+        <div class="user-info"><div class="user-name">${u.username}</div><div class="user-sub" style="color:var(--green)">معتمد ✓</div></div>
+      `;
+      item.onclick = () => openChat(u.username);
+      chatsTab.appendChild(item);
+    });
+  }
+}
+
+async function approveUser(username) {
+  await fetch(`${SUPA_URL}/rest/v1/users?username=eq.${encodeURIComponent(username)}`, {
+    method: "PATCH", headers: H, body: JSON.stringify({ approved: true }),
+  });
+  loadAdminData();
+}
+
+async function rejectUser(username) {
+  await fetch(`${SUPA_URL}/rest/v1/users?username=eq.${encodeURIComponent(username)}`, {
+    method: "DELETE", headers: H,
+  });
+  loadAdminData();
+}
+
+async function loadUsers() {
+  const res = await fetch(`${SUPA_URL}/rest/v1/users?approved=eq.true&username=eq.${encodeURIComponent(ADMIN)}&select=username`, { headers: H });
+  const data = await res.json();
+  const list = document.getElementById("userList");
+  list.innerHTML = "";
+  if (!data || data.length === 0) {
+    list.innerHTML = `<div class="empty-state"><span style="font-size:2.5rem;opacity:0.3">👥</span><p>مفيش ناس تانية متصلة لسه</p></div>`;
+    return;
+  }
+  data.forEach(u => {
+    const item = document.createElement("div");
+    item.className = "user-item chat-trigger";
+    item.innerHTML = `
+      <div class="user-avatar">${u.username.charAt(0).toUpperCase()}</div>
+      <div class="user-info"><div class="user-name">${u.username}</div><div class="user-sub" style="color:var(--green)">اضغط للمحادثة</div></div>
+    `;
+    item.onclick = () => openChat(u.username);
+    list.appendChild(item);
+  });
+}
+
+function openChat(username) {
+  chatWith = username;
+  document.getElementById("chatName").textContent = username;
+  document.getElementById("chatAvatar").textContent = username.charAt(0).toUpperCase();
+  showScreen('chatScreen');
+  fetchMessages();
+  if (pollInterval) clearInterval(pollInterval);
+  pollInterval = setInterval(fetchMessages, 2000);
+}
+
+function backToUsers() {
+  if (pollInterval) clearInterval(pollInterval);
+  chatWith = "";
+  if (myName === ADMIN) { showScreen('adminScreen'); loadAdminData(); }
+  else { showScreen('usersScreen'); loadUsers(); }
+}
+
+function logout() {
+  if (pollInterval) clearInterval(pollInterval);
+  myName = ""; chatWith = "";
+  document.getElementById("loginUsername").value = "";
+  document.getElementById("loginPassword").value = "";
+  showLogin();
+}
+
+async function fetchMessages() {
+  if (!chatWith) return;
+  try {
+    const res = await fetch(
+      `${SUPA_URL}/rest/v1/messages?select=*&or=(and(sender.eq.${encodeURIComponent(myName)},receiver.eq.${encodeURIComponent(chatWith)}),and(sender.eq.${encodeURIComponent(chatWith)},receiver.eq.${encodeURIComponent(myName)}))&order=created_at.asc&limit=100`,
+      { headers: H }
+    );
+    const data = await res.json();
+    if (Array.isArray(data)) renderMessages(data);
+  } catch(e) {}
+}
+
+function renderMessages(msgs) {
+  const container = document.getElementById("messages");
+  const atBottom = container.scrollHeight - container.scrollTop - container.clientHeight < 60;
+  container.innerHTML = "";
+  if (msgs.length === 0) {
+    container.innerHTML = `<div class="empty-state"><span style="font-size:2.5rem;opacity:0.3">💬</span><p>ابدأ المحادثة!</p></div>`;
+    return;
+  }
+  msgs.forEach(msg => {
+    const isMe = msg.sender === myName;
+    const wrap = document.createElement("div");
+    wrap.className = "msg-wrap " + (isMe ? "me" : "other");
+    const bubble = document.createElement("div");
+    bubble.className = "bubble " + (isMe ? "me" : "other");
+    bubble.textContent = msg.content;
+    const time = document.createElement("div");
+    time.className = "msg-time";
+    time.textContent = new Date(msg.created_at).toLocaleTimeString("ar-EG", { hour: "2-digit", minute: "2-digit" });
+    wrap.appendChild(bubble);
+    wrap.appendChild(time);
+    container.appendChild(wrap);
+  });
+  if (atBottom) container.scrollTop = container.scrollHeight;
+}
+
+async function sendMessage() {
+  const input = document.getElementById("msgInput");
+  const text = input.value.trim();
+  if (!text || !chatWith) return;
+  input.value = "";
+  try {
+    await fetch(`${SUPA_URL}/rest/v1/messages`, {
+      method: "POST", headers: H,
+      body: JSON.stringify({ sender: myName, receiver: chatWith, content: text }),
+    });
+    fetchMessages();
+  } catch(e) {}
+}
+
+function handleKey(e) {
+  if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); sendMessage(); }
+}
+
+function switchTab(tabId, btn) {
+  document.querySelectorAll('.tab-content').forEach(t => t.classList.remove('active'));
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById(tabId).classList.add('active');
+  btn.classList.add('active');
+}
+</script>
+</body>
+</html>
